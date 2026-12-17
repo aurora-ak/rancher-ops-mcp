@@ -145,7 +145,7 @@ cp /path/to/company-ca.pem certs/company-ca.pem
 
 ```json
 {
-  "name": "aiart-release",
+  "name": "xxxx",
   "clusters": [],
   "include_inactive": false,
   "fresh": false,
@@ -168,7 +168,7 @@ cp /path/to/company-ca.pem certs/company-ca.pem
 
 ```json
 {
-  "namespace": "aiart-release",
+  "namespace": "xxxx",
   "clusters": [],
   "kinds": ["deployment", "statefulset", "daemonset"],
   "label_selector": "",
@@ -189,7 +189,7 @@ cp /path/to/company-ca.pem certs/company-ca.pem
 
 ```json
 {
-  "namespace": "aiart-release",
+  "namespace": "xxxx",
   "clusters": [],
   "workload_name": "",
   "label_selector": "",
@@ -210,7 +210,7 @@ Kind、工作负载和容器在不同集群使用多个镜像的情况列入
 
 ```json
 {
-  "namespace": "aiart-release",
+  "namespace": "xxxx",
   "clusters": [],
   "group_by": "namespace",
   "group_by_key": "",
@@ -237,7 +237,7 @@ Kind、工作负载和容器在不同集群使用多个镜像的情况列入
 
 ```json
 {
-  "domain": "https://moreshort.seaart.ai",
+  "domain": "https://xxx.xxx.xxx",
   "namespace": "",
   "clusters": [],
   "include_inactive": false,
