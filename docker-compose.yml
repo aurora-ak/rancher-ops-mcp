@@ -1,0 +1,63 @@
+x-rancher-ops-environment: &rancher-ops-environment
+  RANCHER_MCP_RANCHER_SERVER_URL: ${RANCHER_MCP_RANCHER_SERVER_URL:?Set RANCHER_MCP_RANCHER_SERVER_URL in .env}
+  RANCHER_MCP_RANCHER_TOKEN: ${RANCHER_MCP_RANCHER_TOKEN:?Set RANCHER_MCP_RANCHER_TOKEN in .env}
+  RANCHER_MCP_RANCHER_CA_FILE: ${RANCHER_MCP_RANCHER_CA_FILE:-}
+  RANCHER_MCP_RANCHER_TLS_INSECURE: ${RANCHER_MCP_RANCHER_TLS_INSECURE:-false}
+  RANCHER_MCP_READ_ONLY: ${RANCHER_MCP_READ_ONLY:-true}
+  RANCHER_MCP_DISABLE_DESTRUCTIVE: ${RANCHER_MCP_DISABLE_DESTRUCTIVE:-true}
+  RANCHER_MCP_SHOW_SENSITIVE_DATA: ${RANCHER_MCP_SHOW_SENSITIVE_DATA:-false}
+  RANCHER_MCP_ENABLE_CONTAINER_EXEC: ${RANCHER_MCP_ENABLE_CONTAINER_EXEC:-false}
+  RANCHER_MCP_TOOLSETS: ${RANCHER_MCP_TOOLSETS:-rancher,kubernetes,ops}
+  RANCHER_OPS_MAX_CLUSTER_CONCURRENCY: ${RANCHER_OPS_MAX_CLUSTER_CONCURRENCY:-8}
+  RANCHER_OPS_PER_CLUSTER_TIMEOUT: ${RANCHER_OPS_PER_CLUSTER_TIMEOUT:-5s}
+  RANCHER_OPS_FANOUT_TIMEOUT: ${RANCHER_OPS_FANOUT_TIMEOUT:-12s}
+  RANCHER_OPS_CLUSTER_CACHE_TTL: ${RANCHER_OPS_CLUSTER_CACHE_TTL:-30s}
+  RANCHER_OPS_PLAN_TTL: ${RANCHER_OPS_PLAN_TTL:-10m}
+  RANCHER_OPS_ALLOWED_CLUSTERS: ${RANCHER_OPS_ALLOWED_CLUSTERS:-}
+  RANCHER_OPS_DENIED_CLUSTERS: ${RANCHER_OPS_DENIED_CLUSTERS:-}
+  RANCHER_MCP_AUDIT_ENABLED: ${RANCHER_MCP_AUDIT_ENABLED:-true}
+  RANCHER_OPS_AUDIT_LOG: /app/logs/audit.jsonl
+  RANCHER_MCP_LISTEN: 0.0.0.0
+
+services:
+  rancher-ops-mcp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VERSION: ${VERSION:-0.4.0}
+        GIT_COMMIT: ${GIT_COMMIT:-local}
+    image: rancher-ops-mcp:local
+    container_name: rancher-ops-mcp
+    init: true
+    command:
+      - --config
+      - /app/config.yaml
+      - --listen
+      - 0.0.0.0
+      - --port
+      - "8080"
+    environment: *rancher-ops-environment
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./configs/config.example.yaml:/app/config.yaml:ro
+      - rancher-ops-logs:/app/logs
+      # For an internal CA, mount the PEM and set:
+      # RANCHER_MCP_RANCHER_CA_FILE=/etc/rancher-ops/ca.pem
+      # - ./certs/company-ca.pem:/etc/rancher-ops/ca.pem:ro
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - /usr/local/bin/rancher-ops-mcp
+        - healthcheck
+        - --url
+        - http://127.0.0.1:8080/healthz
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  rancher-ops-logs:

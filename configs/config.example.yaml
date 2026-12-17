@@ -1,0 +1,52 @@
+# Do not put real credentials in this file.
+# Prefer environment variables or a local secret manager.
+
+listen: 127.0.0.1
+port: 0 # 0 = stdio, non-zero = HTTP/SSE mode
+log_level: 5
+
+rancher_server_url: "https://rancher.example.com"
+rancher_token: ""
+# Alternatively:
+# rancher_access_key: ""
+# rancher_secret_key: ""
+
+# Prefer an explicit CA for internal Rancher certificates.
+rancher_ca_file: ""
+rancher_tls_insecure: false # development only; do not combine with rancher_ca_file
+rancher_request_timeout: 10s
+
+read_only: true
+disable_destructive: true
+show_sensitive_data: false
+enable_container_exec: false
+enable_container_file_upload: false
+enable_container_file_download: false
+
+list_output: json
+output_filters:
+  - metadata.managedFields
+  - metadata.annotations.kubectl.kubernetes.io/last-applied-configuration
+
+toolsets:
+  - rancher
+  - kubernetes
+  - ops
+
+multi_cluster:
+  max_concurrency: 8
+  per_cluster_timeout: 5s
+  fanout_timeout: 12s
+  cluster_cache_ttl: 30s
+
+policy:
+  allowed_clusters: []
+  denied_clusters: []
+  # In-memory plan lifetime; change_apply is hidden while read_only=true.
+  plan_ttl: 10m
+  # A non-empty list restricts that cluster to the named namespaces.
+  allowed_namespaces: {}
+
+audit:
+  enabled: true
+  path: logs/audit.jsonl

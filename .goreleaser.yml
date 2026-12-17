@@ -1,0 +1,82 @@
+version: 2
+project_name: rancher-ops-mcp
+before:
+  hooks:
+    - go mod tidy
+    - ./scripts/verify-version-contract.sh
+dist: releases
+snapshot:
+  version_template: "{{ .Summary }}"
+builds:
+  - id: default
+    env:
+      - CGO_ENABLED=0
+    binary: rancher-ops-mcp
+    main: ./cmd/rancher-mcp-server
+    goarch:
+      - amd64
+      - arm64
+    goos:
+      - linux
+    tags:
+      - netgo
+    flags:
+      - -trimpath
+    ldflags:
+      - -s
+      - -w
+      - -X "github.com/futuretea/rancher-mcp-server/pkg/core/version.Version=v{{ .Version }}"
+      - -X "github.com/futuretea/rancher-mcp-server/pkg/core/version.GitCommit={{ .FullCommit }}"
+      - '-X "github.com/futuretea/rancher-mcp-server/pkg/core/version.BuildDate={{ if index .Env "BUILD_DATE" }}{{ .Env.BUILD_DATE }}{{ else }}{{ .Date }}{{ end }}"'
+archives:
+  - formats: ["tar.gz"]
+    ids:
+      - default
+    name_template: >-
+      {{ .ProjectName }}_ {{- .Os }}_ {{- if eq .Arch "amd64" }}x86_64 {{- else }}{{ .Arch }}{{ end }}
+checksum:
+  name_template: "{{ .ProjectName }}_v{{ .Version }}_checksums.txt"
+changelog:
+  use: github
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^ci:"
+      - Merge pull request
+      - Merge branch
+dockers:
+  - image_templates:
+      - "ghcr.io/{{ .Env.GITHUB_REPOSITORY }}/rancher-ops-mcp:v{{ .Version }}-amd64"
+    dockerfile: Dockerfile
+    use: buildx
+    build_flag_templates:
+      - "--target=goreleaser-release"
+      - "--platform=linux/amd64"
+      - "--label=org.opencontainers.image.created={{.Date}}"
+      - "--label=org.opencontainers.image.title={{.ProjectName}}"
+      - "--label=org.opencontainers.image.revision={{.FullCommit}}"
+      - "--label=org.opencontainers.image.version={{.Version}}"
+      - "--label=org.opencontainers.image.source={{.GitURL}}"
+      - "--label=org.opencontainers.image.description=Rancher Ops MCP Server"
+    goarch: amd64
+  - image_templates:
+      - "ghcr.io/{{ .Env.GITHUB_REPOSITORY }}/rancher-ops-mcp:v{{ .Version }}-arm64"
+    dockerfile: Dockerfile
+    use: buildx
+    build_flag_templates:
+      - "--target=goreleaser-release"
+      - "--platform=linux/arm64"
+      - "--label=org.opencontainers.image.created={{.Date}}"
+      - "--label=org.opencontainers.image.title={{.ProjectName}}"
+      - "--label=org.opencontainers.image.revision={{.FullCommit}}"
+      - "--label=org.opencontainers.image.version={{.Version}}"
+      - "--label=org.opencontainers.image.source={{.GitURL}}"
+      - "--label=org.opencontainers.image.description=Rancher Ops MCP Server"
+    goarch: arm64
+docker_manifests:
+  - name_template: "ghcr.io/{{ .Env.GITHUB_REPOSITORY }}/rancher-ops-mcp:v{{ .Version }}"
+    image_templates:
+      - "ghcr.io/{{ .Env.GITHUB_REPOSITORY }}/rancher-ops-mcp:v{{ .Version }}-amd64"
+      - "ghcr.io/{{ .Env.GITHUB_REPOSITORY }}/rancher-ops-mcp:v{{ .Version }}-arm64"

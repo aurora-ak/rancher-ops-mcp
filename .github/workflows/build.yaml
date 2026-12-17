@@ -1,0 +1,42 @@
+name: Build and Test
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GO_VERSION: 1.26.0
+
+jobs:
+  test:
+    name: Quality gates
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - name: Verify module files
+        run: go mod tidy -diff
+      - name: Format check
+        run: make fmt-check
+      - name: Vet
+        run: make vet
+      - name: Unit tests
+        run: make test
+      - name: Race tests
+        run: make race
+      - name: Build
+        run: make build
+      - name: Verify version output
+        run: ./bin/rancher-ops-mcp version

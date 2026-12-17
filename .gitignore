@@ -1,0 +1,30 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+!.env.docker.example
+
+# Build output
+/bin/
+/dist/
+/coverage.out
+/coverage.html
+
+# Local runtime data
+/logs/
+/tmp/
+/testdata/local/
+
+# Credentials and kubeconfig
+*.kubeconfig
+kubeconfig*
+*.pem
+*.key
+*.crt
+
+# IDE
+.idea/
+.vscode/
+
+# Go
+vendor/
