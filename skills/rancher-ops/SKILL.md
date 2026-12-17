@@ -39,6 +39,7 @@ upstream `cluster_list` and `kubernetes_*` tools.
 |---|---|
 | Discover clusters and map names to IDs | `cluster_list` |
 | Find which service/workload backs a domain or URL | `ops_domain_route` |
+| Find a configuration value for a workload or Service | `ops_config_lookup` |
 | Find a namespace across allowed active clusters | `ops_namespace_search` |
 | Check workload readiness and warning events | `ops_workload_health` |
 | Compare image versions across clusters | `ops_image_inventory` |
@@ -62,6 +63,13 @@ and state the limitation.
      Do not iterate `cluster_list` + `kubernetes_list` per cluster/namespace.
      Pass known `clusters` or `namespace` to narrow, then use the returned
      cluster ID and namespace for follow-up calls.
+   - Configuration value lookup: `ops_config_lookup` once with `workload` and
+     `key` (for example `aiart-api` and `internalHost.searchSvc`). It checks
+     env vars, envFrom, key refs, mounted ConfigMaps/Secrets, and same-namespace
+     name-convention objects. Do not scan all ConfigMaps/Secrets or call
+     `kubernetes_get_all`. Secret-sourced values are returned as `***` unless
+     the server enables `show_sensitive_data` and the caller passes
+     `include_secret_values=true`.
    - Namespace location: `ops_namespace_search`.
    - Release health: `ops_workload_health`, then `ops_image_inventory` when the
      question mentions versions or drift.

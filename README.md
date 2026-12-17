@@ -19,6 +19,8 @@
 - 新增 `ops_resource_summary`：聚合 Pod requests、limits 和可选 metrics-server 用量。
 - 新增 `ops_domain_route`：一次并发调用将域名/URL 解析为 Ingress、Service 和
   匹配的工作负载，避免逐集群、逐 Namespace 手工排查。
+- 新增 `ops_config_lookup`：按工作负载/Service 名和配置 key 一次定位 env、
+  ConfigMap、Secret 的配置值与来源，避免全量扫描 ConfigMap/Secret。
 - 新增 `ops_change_plan`：生成单资源 JSON Patch、diff、风险和短期内存计划。
 - 新增 `ops_change_apply`：仅在 `read_only=false` 时注册，要求精确确认和
   `resourceVersion` 校验，写后自动回读验证。
@@ -269,6 +271,50 @@ Kind、工作负载和容器在不同集群使用多个镜像的情况列入
 没有匹配且没有 issues 时，只表示扫描范围内没有声明该域名的
 `networking.k8s.io/v1` Ingress；外部负载均衡、Gateway API、Traefik
 `IngressRoute` 等非 Ingress 路由不在本次解析范围内。
+
+## `ops_config_lookup`
+
+按“工作负载/Service 名 + 配置 key”一次定位配置内容和来源，面向
+“帮我查一下集群中 aiart-api 服务的 internalHost.searchSvc 配置内容是啥”
+这类自然语言问题，无需遍历所有 ConfigMap/Secret，也无需使用
+`kubernetes_get_all`。
+
+输入：
+
+```json
+{
+  "workload": "aiart-api",
+  "key": "internalHost.searchSvc",
+  "namespace": "",
+  "clusters": [],
+  "include_inactive": false,
+  "fresh": false,
+  "include_secret_values": false,
+  "max_concurrency": 8,
+  "timeout_seconds": 12
+}
+```
+
+解析能力：
+
+- 先按工作负载名匹配 Deployment / StatefulSet / DaemonSet（精确优先，其次部分匹配）；
+  没有同名工作负载时，按 Service 名匹配 selector 再反查工作负载。
+- 检查普通容器、init 容器和临时容器的 `env`、`envFrom`、`configMapKeyRef` /
+  `secretKeyRef`，以及 `volumes` / `projected` 挂载的 ConfigMap 和 Secret。
+- 支持直接 key 匹配、环境变量名归一化匹配（如 `internalHost.searchSvc` 对应
+  `INTERNAL_HOST_SEARCH_SVC` / `INTERNALHOST_SEARCHSVC`）、以及 YAML/JSON/
+  properties 配置文件中的点分路径（如 `internalHost.searchSvc`）。
+- 如果显式引用的来源里没有找到，再只扫描同一 Namespace 中名称与工作负载相关
+  （如 `aiart-api-config`）的 ConfigMap/Secret，不跨 Namespace 全量扫描。
+- 输出 `matches[].sources[]`：来源类型（`env` / `configmap` / `secret`）、对象名、
+  key、容器名、环境变量名、挂载路径、是否被工作负载显式引用、匹配方式与值。
+- Secret 来源默认返回脱敏值 `***` 并标记 `masked=true`；需要返回值时，服务端需设置
+  `show_sensitive_data: true` 且调用时传 `include_secret_values: true`。工具只返回
+  请求的那个 key，不会输出 Secret 的其他数据。
+- 错误语义与其它 `ops_*` 工具一致，`forbidden`、`timeout`、`unavailable` 单独分类；
+  工作负载存在但 key 未找到时返回 `not_found` issue，不会静默返回空结果。
+- `summary.workloads_matched=0` 表示扫描范围内没有匹配到工作负载/Service，未覆盖的
+  集群需查看 `issues[]`，不能直接当作“配置不存在”。
 
 ## 变更计划与受控应用
 

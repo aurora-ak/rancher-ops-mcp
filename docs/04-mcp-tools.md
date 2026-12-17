@@ -13,7 +13,7 @@
 
 | 等级 | 默认 | 工具示例 |
 |---|---|---|
-| `read` | 允许 | `cluster_list`、`kubernetes_list`、`ops_namespace_search`、`ops_domain_route` |
+| `read` | 允许 | `cluster_list`、`kubernetes_list`、`ops_namespace_search`、`ops_domain_route`、`ops_config_lookup` |
 | `plan` | 允许 | `ops_change_plan` |
 | `write` | 禁止 | `kubernetes_patch`、`ops_change_apply` |
 | `destructive` | 禁止 | `kubernetes_delete` |
@@ -260,7 +260,72 @@ Pod 有效资源规则：普通容器求和、init 容器取最大值、再叠�
 - 不解析 Gateway API、Traefik IngressRoute 等非 Ingress 路由；无匹配且无 issue
   时只表示扫描范围内没有声明该域名的 Ingress。
 
-### 4.6 `ops_change_plan`
+### 4.6 `ops_config_lookup`
+
+按工作负载/Service 名和配置 key 定位配置内容与来源。
+
+输入：
+
+```json
+{
+  "workload": "aiart-api",
+  "key": "internalHost.searchSvc",
+  "namespace": "",
+  "clusters": [],
+  "include_inactive": false,
+  "fresh": false,
+  "include_secret_values": false,
+  "max_concurrency": 8,
+  "timeout_seconds": 12
+}
+```
+
+字段：
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `workload` | string | 是 | 工作负载或 Service 名称，精确匹配优先，其次部分匹配 |
+| `key` | string | 是 | 配置 key 或点分路径，例如 `internalHost.searchSvc` |
+| `namespace` | string | 否 | 只扫描指定 Namespace |
+| `clusters` | string[] | 否 | 空表示所有允许的活跃集群 |
+| `include_inactive` | bool | 否 | 默认 false |
+| `fresh` | bool | 否 | 绕过集群目录缓存 |
+| `include_secret_values` | bool | 否 | 返回 Secret 中的值；需要服务端 `show_sensitive_data=true`，否则返回 `***` |
+| `max_concurrency` | int | 否 | 1-32，受服务端上限限制 |
+| `timeout_seconds` | int | 否 | 受服务端总超时上限限制 |
+
+匹配与解析顺序：
+
+1. 各集群并发列出 Deployment、StatefulSet、DaemonSet（受 Namespace 白名单约束）。
+2. 先按工作负载名精确匹配；没有时按 Service 名精确匹配并沿 selector 反查工作负载；
+   仍没有时依次尝试工作负载部分匹配、Service 部分匹配。
+3. 只对匹配到的工作负载解析配置来源：
+   - 容器的 `env` 直接值或 `valueFrom.configMapKeyRef` / `secretKeyRef`；
+   - 容器的 `envFrom.configMapRef` / `secretRef`（支持 `prefix`）；
+   - `volumes` / `projected` 引用的 ConfigMap、Secret；
+   - 上述来源都没找到时，仅在同一 Namespace 中查找名称与工作负载相关的
+     ConfigMap/Secret（如 `aiart-api-config`），不跨 Namespace 全量扫描。
+4. key 匹配支持：直接 key、环境变量名归一化（`internalHost.searchSvc` ↔
+   `INTERNAL_HOST_SEARCH_SVC`/`INTERNALHOST_SEARCHSVC`）、以及 YAML/JSON/properties
+   内容中的点分路径。
+
+输出重点：
+
+- `matches[]`：集群、Namespace、工作负载 Kind/Name、`name_match`
+  （`workload_exact`/`workload_partial`/`service_exact`/`service_partial`）、
+  `matched_service`、`sources[]`。
+- `sources[]`：`source_type`（`env`/`configmap`/`secret`）、`name`、`key`、
+  `container`、`env_name`、`mount_path`、`value`、`masked`、`referenced`、`matched_by`。
+- `summary`：`workloads_matched`、`configmaps_checked`、`secrets_checked`、
+  `values_found` 及统一错误分类计数。
+- Secret 来源默认脱敏为 `***`；只有服务端 `show_sensitive_data=true` 且调用参数
+  `include_secret_values=true` 时才返回值，且只返回请求的 key。
+- 工作负载存在但 key 未找到时记录 `not_found` issue；权限不足、超时、不可用不会
+  伪装成“配置不存在”。
+- `summary.workloads_matched=0` 表示扫描范围内没有匹配的工作负载或 Service；
+  未覆盖的集群见 `issues[]` 的 `forbidden`/`timeout`/`unavailable`。
+
+### 4.7 `ops_change_plan`
 
 生成变更计划，不执行变更。
 
@@ -313,7 +378,7 @@ Pod 有效资源规则：普通容器求和、init 容器取最大值、再叠�
 - diff 会过滤 managedFields/last-applied annotation，并脱敏敏感 env 值
 - 计划保存在进程内存，默认 10 分钟过期
 
-### 4.7 `ops_change_apply`
+### 4.8 `ops_change_apply`
 
 执行已确认的计划。
 
@@ -400,14 +465,14 @@ skipped
 Skill 不应硬编码全部工具参数，而应：
 
 1. 读取 MCP 工具列表
-2. 先调用 `cluster_list`（`ops_domain_route` 等内部读取集群目录的工具除外）
+2. 先调用 `cluster_list`（`ops_domain_route`、`ops_config_lookup` 等内部读取集群目录的工具除外）
 3. 将集群名称转换为 cluster ID
 4. 优先调用语义化 `ops_*` 工具
 5. 无专用工具时才组合通用 Kubernetes 工具
 6. 写操作严格走 `ops_change_plan -> ops_change_apply`
 
 当前 Skill 实现位于 `skills/rancher-ops/SKILL.md`，其中固定了只读巡检流程、
-域名到服务定位、错误语义、变更计划展示和显式确认规则。
+域名到服务定位、配置查询、错误语义、变更计划展示和显式确认规则。
 
 ## 9. 重试与指标
 

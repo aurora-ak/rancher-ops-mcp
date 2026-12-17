@@ -50,6 +50,7 @@ func (t *Toolset) GetTools(_ interface{}) []toolset.ServerTool {
 		imageInventoryTool(t),
 		resourceSummaryTool(t),
 		domainRouteTool(t),
+		configLookupTool(t),
 		changePlanTool(t),
 	}
 	if t.WriteEnabled {

@@ -227,6 +227,7 @@ func (s *Server) availableToolsets() map[string]toolset.Toolset {
 				PerClusterTimeout: s.configuration.MultiCluster.PerClusterTimeout,
 				FanoutTimeout:     s.configuration.MultiCluster.FanoutTimeout,
 				PlanTTL:           s.configuration.Policy.PlanTTL,
+				ShowSensitiveData: s.configuration.ShowSensitiveData,
 			},
 			Policy:       engine,
 			Metrics:      s.prometheus,

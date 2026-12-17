@@ -140,6 +140,17 @@ make race
 - 超过 500 条匹配时的稳定截断；
 - MCP 端到端调用、审计记录和 Token 不泄露。
 
+新增的 `ops_config_lookup` 测试覆盖：
+
+- 工作负载名精确/部分匹配、Service selector 反查工作负载；
+- 容器 env、`envFrom`、`configMapKeyRef`/`secretKeyRef`、挂载 ConfigMap/Secret；
+- YAML/JSON/properties 内容中的 `internalHost.searchSvc` 点分路径解析；
+- 同 Namespace 命名约定对象的兜底查找，不跨 Namespace 全量扫描；
+- Secret base64 解码与默认脱敏、`show_sensitive_data` + `include_secret_values` 放行；
+- 多集群并发上限、403/超时/不可用/跳过分类和 Namespace 白名单；
+- key 未找到时的 `not_found` 语义；
+- MCP 端到端调用、审计记录和 Token 不泄露。
+
 ## 6. CI 流水线
 
 推荐步骤：

@@ -17,6 +17,9 @@
 - `ops_domain_route`：单次并发将域名/URL 解析为 Ingress、Service 和匹配的
   Deployment/StatefulSet/DaemonSet，支持 wildcard host、Namespace 白名单和
   后端 Service 错误分类。
+- `ops_config_lookup`：按工作负载/Service 名与配置 key 一次解析 env、
+  envFrom、configMapKeyRef/secretKeyRef、挂载 ConfigMap/Secret 及同 Namespace
+  命名约定对象，支持 YAML/JSON/properties 点分路径和 Secret 脱敏。
 - Phase 7：全工具调用 JSONL 审计、request ID、Token 哈希、Prometheus 指标、
   Rancher GET 退避重试。
 - Phase 8：`ops_change_plan` 和默认关闭的 `ops_change_apply`，覆盖单资源范围
@@ -343,6 +346,7 @@ type Cluster struct {
 2. 将集群名称转换为 ID
 3. 根据问题选择工具：
    - 域名定位服务：`ops_domain_route`
+   - 查询服务配置：`ops_config_lookup`
    - Namespace 定位：`ops_namespace_search`
    - 工作负载状态：`ops_workload_health`
    - 镜像版本：`ops_image_inventory`

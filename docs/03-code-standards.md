@@ -81,6 +81,7 @@ rancher-ops-mcp/
   - `ops_resource_summary`
   - `ops_workload_health`
   - `ops_domain_route`
+  - `ops_config_lookup`
   - `ops_change_plan`
   - `ops_change_apply`
 

@@ -316,7 +316,23 @@ ops_domain_route
 一次调用即可返回集群、Namespace、Ingress、后端 Service 和匹配的工作负载与镜像；
 已知集群或 Namespace 时在参数里传入 `clusters` / `namespace` 可进一步加速。
 
-### 9.7 日志和事件
+### 9.7 服务配置查询
+
+```text
+帮我查一下集群中 aiart-api 服务的 internalHost.searchSvc 配置内容是啥？
+```
+
+预期调用：
+
+```text
+ops_config_lookup
+```
+
+一次调用返回配置来源（env / ConfigMap / Secret）、对象名、key 和值；Secret 来源默认
+返回 `***`，需要服务端设置 `show_sensitive_data=true` 且调用时传
+`include_secret_values=true`。
+
+### 9.8 日志和事件
 
 ```text
 查看 c-xxxxx 集群 aiart-release 中 Pod app-xxx 最近 100 行日志。

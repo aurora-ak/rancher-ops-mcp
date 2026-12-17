@@ -15,8 +15,8 @@ func TestGetTools_NamespaceSearchContract(t *testing.T) {
 		Policy: policy.New(policy.Config{ReadOnly: true}),
 	}
 	tools := toolset.GetTools(nil)
-	if len(tools) != 6 {
-		t.Fatalf("tools = %d, want 6", len(tools))
+	if len(tools) != 7 {
+		t.Fatalf("tools = %d, want 7", len(tools))
 	}
 	tool := tools[0]
 	if tool.Tool.Name != "ops_namespace_search" {
@@ -35,10 +35,11 @@ func TestGetTools_NamespaceSearchContract(t *testing.T) {
 	assertOpsToolContract(t, tools[2], "ops_image_inventory", "namespace")
 	assertOpsToolContract(t, tools[3], "ops_resource_summary", "namespace")
 	assertOpsToolContract(t, tools[4], "ops_domain_route", "domain")
-	if tools[5].Tool.Name != "ops_change_plan" {
-		t.Fatalf("plan tool = %q", tools[5].Tool.Name)
+	assertConfigLookupToolContract(t, tools[5])
+	if tools[6].Tool.Name != "ops_change_plan" {
+		t.Fatalf("plan tool = %q", tools[6].Tool.Name)
 	}
-	if tools[5].Annotations.ReadOnlyHint == nil || !*tools[5].Annotations.ReadOnlyHint {
+	if tools[6].Annotations.ReadOnlyHint == nil || !*tools[6].Annotations.ReadOnlyHint {
 		t.Fatal("ops_change_plan must be read-only")
 	}
 }
@@ -59,6 +60,26 @@ func assertOpsToolContract(t *testing.T, tool toolset.ServerTool, name, required
 	}
 	if len(tool.Tool.InputSchema.Required) != 1 || tool.Tool.InputSchema.Required[0] != required {
 		t.Fatalf("%s required fields = %#v", name, tool.Tool.InputSchema.Required)
+	}
+}
+
+func assertConfigLookupToolContract(t *testing.T, tool toolset.ServerTool) {
+	t.Helper()
+	if tool.Tool.Name != "ops_config_lookup" {
+		t.Fatalf("tool name = %q, want ops_config_lookup", tool.Tool.Name)
+	}
+	if tool.Annotations.ReadOnlyHint == nil || !*tool.Annotations.ReadOnlyHint {
+		t.Fatal("ops_config_lookup must be read-only")
+	}
+	if tool.Annotations.RequiresRancher == nil || !*tool.Annotations.RequiresRancher {
+		t.Fatal("ops_config_lookup must require Rancher")
+	}
+	if tool.Annotations.RequiresKubernetes == nil || !*tool.Annotations.RequiresKubernetes {
+		t.Fatal("ops_config_lookup must require Kubernetes")
+	}
+	required := tool.Tool.InputSchema.Required
+	if len(required) != 2 || required[0] != "workload" || required[1] != "key" {
+		t.Fatalf("ops_config_lookup required fields = %#v", required)
 	}
 }
 
@@ -167,6 +188,30 @@ func TestParseDomainRouteRequest(t *testing.T) {
 		request.Namespace != "aiart-release" ||
 		len(request.Clusters) != 1 ||
 		!request.IncludeInactive || !request.Fresh {
+		t.Fatalf("request = %#v", request)
+	}
+	if request.MaxConcurrency != 2 || request.Timeout != 6_000_000_000 {
+		t.Fatalf("request limits = %#v", request)
+	}
+}
+
+func TestParseConfigLookupRequest(t *testing.T) {
+	t.Parallel()
+	request, err := parseConfigLookupRequest(map[string]interface{}{
+		"workload":              "aiart-api",
+		"key":                   "internalHost.searchSvc",
+		"namespace":             "aiart-release",
+		"clusters":              []interface{}{"c-a"},
+		"include_secret_values": true,
+		"max_concurrency":       float64(2),
+		"timeout_seconds":       float64(6),
+	}, opsservice.Config{MaxConcurrency: 8})
+	if err != nil {
+		t.Fatalf("parseConfigLookupRequest() error = %v", err)
+	}
+	if request.Workload != "aiart-api" || request.Key != "internalHost.searchSvc" ||
+		request.Namespace != "aiart-release" || len(request.Clusters) != 1 ||
+		!request.IncludeSecretValues {
 		t.Fatalf("request = %#v", request)
 	}
 	if request.MaxConcurrency != 2 || request.Timeout != 6_000_000_000 {

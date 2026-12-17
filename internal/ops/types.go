@@ -22,6 +22,7 @@ type Config struct {
 	PerClusterTimeout time.Duration
 	FanoutTimeout     time.Duration
 	PlanTTL           time.Duration
+	ShowSensitiveData bool
 }
 
 // NamespaceSearchRequest is the normalized input for a namespace search.
