@@ -70,7 +70,7 @@ func TestDomainRouteService_ResolvesIngressServiceAndWorkload(t *testing.T) {
 	})
 
 	result, err := service.Resolve(context.Background(), DomainRouteRequest{
-		Domain: "https://MORESHRT.seaart.ai:443/path?x=1",
+		Domain: "https://MORESHORT.seaart.ai:443/path?x=1",
 	}, "req-domain")
 	if err != nil {
 		t.Fatalf("Resolve() error = %v", err)
@@ -543,7 +543,7 @@ func TestMatchIngressHost(t *testing.T) {
 		kind    string
 	}{
 		{host: "moreshort.seaart.ai", pattern: "moreshort.seaart.ai", want: true, kind: domainMatchExact},
-		{host: "moreshort.seaart.ai", pattern: "MORESHRT.SEAART.AI.", want: true, kind: domainMatchExact},
+		{host: "moreshort.seaart.ai", pattern: "MORESHORT.SEAART.AI.", want: true, kind: domainMatchExact},
 		{host: "moreshort.seaart.ai", pattern: "*.seaart.ai", want: true, kind: domainMatchWildcard},
 		{host: "a.b.seaart.ai", pattern: "*.seaart.ai", want: false},
 		{host: "seaart.ai", pattern: "*.seaart.ai", want: false},
@@ -566,7 +566,7 @@ func TestNormalizeDomain(t *testing.T) {
 		want  string
 	}{
 		{input: "moreshort.seaart.ai", want: "moreshort.seaart.ai"},
-		{input: "MORESHRT.seaart.ai.", want: "moreshort.seaart.ai"},
+		{input: "MORESHORT.seaart.ai.", want: "moreshort.seaart.ai"},
 		{input: "https://moreshort.seaart.ai/path?x=1", want: "moreshort.seaart.ai"},
 		{input: "https://user:pass@moreshort.seaart.ai:8443/x", want: "moreshort.seaart.ai"},
 		{input: "moreshort.seaart.ai:443/path", want: "moreshort.seaart.ai"},

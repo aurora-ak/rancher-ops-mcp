@@ -14,6 +14,9 @@
   Warning Event、镜像仓库/tag/digest 和跨集群镜像漂移。
 - `ops_resource_summary`：Pod requests/limits、init 容器有效值、Pod overhead
   和可选 metrics-server 用量。
+- `ops_domain_route`：单次并发将域名/URL 解析为 Ingress、Service 和匹配的
+  Deployment/StatefulSet/DaemonSet，支持 wildcard host、Namespace 白名单和
+  后端 Service 错误分类。
 - Phase 7：全工具调用 JSONL 审计、request ID、Token 哈希、Prometheus 指标、
   Rancher GET 退避重试。
 - Phase 8：`ops_change_plan` 和默认关闭的 `ops_change_apply`，覆盖单资源范围
@@ -339,6 +342,7 @@ type Cluster struct {
 1. 首先阅读 `cluster_list`
 2. 将集群名称转换为 ID
 3. 根据问题选择工具：
+   - 域名定位服务：`ops_domain_route`
    - Namespace 定位：`ops_namespace_search`
    - 工作负载状态：`ops_workload_health`
    - 镜像版本：`ops_image_inventory`

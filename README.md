@@ -17,6 +17,8 @@
   健康状态和 Namespace Warning Event。
 - 新增 `ops_image_inventory`：跨集群汇总容器镜像，并检测同名工作负载的镜像漂移。
 - 新增 `ops_resource_summary`：聚合 Pod requests、limits 和可选 metrics-server 用量。
+- 新增 `ops_domain_route`：一次并发调用将域名/URL 解析为 Ingress、Service 和
+  匹配的工作负载，避免逐集群、逐 Namespace 手工排查。
 - 新增 `ops_change_plan`：生成单资源 JSON Patch、diff、风险和短期内存计划。
 - 新增 `ops_change_apply`：仅在 `read_only=false` 时注册，要求精确确认和
   `resourceVersion` 校验，写后自动回读验证。
@@ -224,6 +226,49 @@ Kind、工作负载和容器在不同集群使用多个镜像的情况列入
 输出每个集群分组的 Pod 数、CPU/Memory requests 和 limits。设置
 `include_metrics=true` 且集群存在 metrics-server 时，额外返回实际 CPU/Memory
 用量；metrics 不可用时会记录分类 issue，不丢弃 requests/limits 汇总。
+
+## `ops_domain_route`
+
+把一个域名或 URL 一次性解析为 Ingress、后端 Service 和实际承载的工作负载。
+适合“这个域名对应哪个服务 / 是否需要改我的服务”这类定位问题，不需要先
+`cluster_list` 再逐集群、逐 Namespace 查 Ingress 和 Service。
+
+输入：
+
+```json
+{
+  "domain": "https://moreshort.seaart.ai",
+  "namespace": "",
+  "clusters": [],
+  "include_inactive": false,
+  "fresh": false,
+  "max_concurrency": 8,
+  "timeout_seconds": 12
+}
+```
+
+- `domain` 支持裸域名或完整 URL，自动去 scheme、端口、路径并转小写。
+- `namespace`、`clusters` 可选；已知时传入可进一步减少请求数。
+- 匹配 `networking.k8s.io/v1` Ingress 的精确 host 及单级通配符
+  `*.example.com`；空 host 的兜底规则不会误匹配。
+- 只对存在匹配 Ingress 的集群继续查询 Service 和 Deployment、StatefulSet、
+  DaemonSet，因此默认全集群扫描通常 1-3 秒内返回，最终耗时受
+  `max_concurrency`、单集群超时和 `fanout_timeout` 约束。
+
+输出中的每条 `matches[]` 包含：
+
+- 集群 ID / 名称、Namespace、Ingress 名称、IngressClass、命中的 host/pattern、
+  TLS 与 TLS Secret 名称。
+- Ingress 路径、后端 Service 名称和端口；`service` 包含 Service 类型、
+  ClusterIP、端口、targetPort 和 selector。
+- `workloads[]`：由 Service selector 匹配到的 Deployment、StatefulSet、
+  DaemonSet，包含 ready/desired、状态、Age 和镜像。
+- `service_status` 与 `issues[]`：区分 `found`、`not_found`、`forbidden`、
+  `timeout`、`unavailable`、`error`、`skipped`，403/超时不会伪装成不存在。
+
+没有匹配且没有 issues 时，只表示扫描范围内没有声明该域名的
+`networking.k8s.io/v1` Ingress；外部负载均衡、Gateway API、Traefik
+`IngressRoute` 等非 Ingress 路由不在本次解析范围内。
 
 ## 变更计划与受控应用
 

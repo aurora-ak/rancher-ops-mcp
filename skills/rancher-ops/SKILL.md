@@ -12,7 +12,9 @@ upstream `cluster_list` and `kubernetes_*` tools.
 ## Non-negotiable safety rules
 
 1. Call `cluster_list` first and resolve every cluster display name to its
-   returned cluster ID. Never use a display name in a cluster parameter.
+   returned cluster ID, unless a semantic `ops_*` tool resolves the cluster
+   catalog internally (for example `ops_domain_route`). Never use a display
+   name in a cluster parameter.
 2. Keep operations read-only unless the user explicitly asks for a change.
 3. Never expose tokens, kubeconfigs, Secret values, private keys, or raw
    credential-bearing URLs. Do not ask the user to paste credentials into chat.
@@ -36,6 +38,7 @@ upstream `cluster_list` and `kubernetes_*` tools.
 | User intent | Primary tool |
 |---|---|
 | Discover clusters and map names to IDs | `cluster_list` |
+| Find which service/workload backs a domain or URL | `ops_domain_route` |
 | Find a namespace across allowed active clusters | `ops_namespace_search` |
 | Check workload readiness and warning events | `ops_workload_health` |
 | Compare image versions across clusters | `ops_image_inventory` |
@@ -55,6 +58,10 @@ and state the limitation.
    not specify clusters, use the tools with an empty `clusters` list so the
    server applies its allowlist and active-cluster rules.
 2. Choose the smallest relevant tool:
+   - Domain/service mapping: `ops_domain_route` once with the domain or URL.
+     Do not iterate `cluster_list` + `kubernetes_list` per cluster/namespace.
+     Pass known `clusters` or `namespace` to narrow, then use the returned
+     cluster ID and namespace for follow-up calls.
    - Namespace location: `ops_namespace_search`.
    - Release health: `ops_workload_health`, then `ops_image_inventory` when the
      question mentions versions or drift.

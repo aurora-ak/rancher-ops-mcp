@@ -520,10 +520,19 @@ func nestedInt32(object map[string]any, fields ...string) int32 {
 }
 
 func capitalizeKind(kind string) string {
-	if kind == "" {
-		return ""
+	switch strings.ToLower(kind) {
+	case "statefulset":
+		return "StatefulSet"
+	case "daemonset":
+		return "DaemonSet"
+	case "deployment":
+		return "Deployment"
+	default:
+		if kind == "" {
+			return ""
+		}
+		return strings.ToUpper(kind[:1]) + kind[1:]
 	}
-	return strings.ToUpper(kind[:1]) + kind[1:]
 }
 
 func formatAge(created time.Time) string {

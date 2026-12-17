@@ -182,7 +182,23 @@ func (s *DomainRouteService) inspectClusterDomain(
 		}
 		result.scanned = true
 		result.ingresses += len(list.Items)
-		s.appendNamespaceMatches(clusterCtx, cluster, targetNamespace, list.Items, host, &result)
+		if targetNamespace != "" {
+			s.appendNamespaceMatches(clusterCtx, cluster, targetNamespace, list.Items, host, &result)
+			continue
+		}
+		grouped := make(map[string][]unstructured.Unstructured)
+		itemNamespaces := make([]string, 0)
+		for _, item := range list.Items {
+			namespace := item.GetNamespace()
+			if _, seen := grouped[namespace]; !seen {
+				itemNamespaces = append(itemNamespaces, namespace)
+			}
+			grouped[namespace] = append(grouped[namespace], item)
+		}
+		sort.Strings(itemNamespaces)
+		for _, itemNamespace := range itemNamespaces {
+			s.appendNamespaceMatches(clusterCtx, cluster, itemNamespace, grouped[itemNamespace], host, &result)
+		}
 	}
 	return result
 }
@@ -722,13 +738,23 @@ func normalizeDomain(raw string) (string, error) {
 		if err != nil || parsed.Hostname() == "" {
 			return "", errors.New("domain must be a valid hostname or URL")
 		}
+		if port := parsed.Port(); port != "" {
+			portNumber, portErr := strconv.Atoi(port)
+			if portErr != nil || portNumber < 1 || portNumber > 65535 {
+				return "", errors.New("domain must be a valid hostname or URL")
+			}
+		}
 		value = parsed.Hostname()
 	} else {
 		value = strings.TrimPrefix(value, "//")
 		if index := strings.IndexAny(value, "/?#"); index >= 0 {
 			value = value[:index]
 		}
-		if host, _, splitErr := net.SplitHostPort(value); splitErr == nil {
+		if host, port, splitErr := net.SplitHostPort(value); splitErr == nil {
+			portNumber, portErr := strconv.Atoi(port)
+			if portErr != nil || portNumber < 1 || portNumber > 65535 {
+				return "", errors.New("domain must be a valid hostname or URL")
+			}
 			value = host
 		} else if strings.ContainsAny(value, ":[]@") {
 			return "", errors.New("domain must be a valid hostname or URL")

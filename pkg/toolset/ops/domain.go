@@ -16,8 +16,8 @@ func domainRouteTool(handler *Toolset) toolset.ServerTool {
 	return toolset.ServerTool{
 		Tool: mcp.Tool{
 			Name: "ops_domain_route",
-			Description: "Resolve a domain or URL to its Kubernetes Ingress, backend Service, and matching workloads across allowed Rancher clusters " +
-				"in one bounded call. Use this instead of scanning clusters and namespaces manually when checking which service backs a domain.",
+			Description: "Resolve a domain or URL to its networking.k8s.io/v1 Ingress, backend Service, and matching workloads across allowed " +
+				"Rancher clusters in one bounded call. Use this instead of scanning clusters and namespaces manually when checking which service backs a domain.",
 			InputSchema: mcp.ToolInputSchema{
 				Type: "object",
 				Properties: map[string]any{

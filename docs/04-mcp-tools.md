@@ -13,7 +13,7 @@
 
 | 等级 | 默认 | 工具示例 |
 |---|---|---|
-| `read` | 允许 | `cluster_list`、`kubernetes_list`、`ops_namespace_search` |
+| `read` | 允许 | `cluster_list`、`kubernetes_list`、`ops_namespace_search`、`ops_domain_route` |
 | `plan` | 允许 | `ops_change_plan` |
 | `write` | 禁止 | `kubernetes_patch`、`ops_change_apply` |
 | `destructive` | 禁止 | `kubernetes_delete` |
@@ -210,7 +210,57 @@ kubernetes_watch
 作为 issue 返回，但不会丢弃 requests/limits 结果。资源计算遵循 Kubernetes
 Pod 有效资源规则：普通容器求和、init 容器取最大值、再叠加 Pod overhead。
 
-### 4.5 `ops_change_plan`
+### 4.5 `ops_domain_route`
+
+把域名或 URL 解析为 Ingress、后端 Service 和匹配的工作负载。
+
+输入：
+
+```json
+{
+  "domain": "https://moreshort.seaart.ai",
+  "namespace": "",
+  "clusters": [],
+  "include_inactive": false,
+  "fresh": false,
+  "max_concurrency": 8,
+  "timeout_seconds": 12
+}
+```
+
+字段：
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `domain` | string | 是 | 裸域名或完整 URL，自动规范化 host |
+| `namespace` | string | 否 | 只扫描指定 Namespace，减少请求数 |
+| `clusters` | string[] | 否 | 空表示所有允许的活跃集群 |
+| `include_inactive` | bool | 否 | 默认 false |
+| `fresh` | bool | 否 | 绕过集群目录缓存 |
+| `max_concurrency` | int | 否 | 1-32，受服务端上限限制 |
+| `timeout_seconds` | int | 否 | 受服务端总超时上限限制 |
+
+输出重点：
+
+- `host`、`namespace`、`summary`、`matches[]`、`issues[]`、`truncated`。
+- `matches[]` 每条对应一个匹配的 Ingress 路由：集群 ID/名称、Namespace、
+  Ingress 名称、IngressClass、`host_pattern`、`match_type`（`exact`/`wildcard`）、
+  TLS 配置、path/pathType、后端 Service 与端口、`service_status`。
+- `service`：Service 类型、ClusterIP/ExternalName、端口与 targetPort、selector。
+- `workloads[]`：由 Service selector 匹配到的 Deployment、StatefulSet、
+  DaemonSet，包含 ready/desired、状态、Age 和镜像。
+- 匹配规则：`networking.k8s.io/v1` Ingress `spec.rules[].host` 精确匹配或单级
+  通配符 `*.example.com`；空 host 兜底规则不匹配。
+- 解析流程：先并发列出各集群（或允许 Namespace）的 Ingress；只对存在匹配
+  Ingress 的 Namespace 查询 Service 和三类工作负载，避免无界附加请求。
+- `service_status` 与 `issues[]` 保留 `found`、`not_found`、`forbidden`、
+  `timeout`、`unavailable`、`error`、`skipped` 分类；后端 Service 缺失或
+  无权限不会伪装成域名不存在。
+- 已知集群或 Namespace 时显式传入 `clusters` / `namespace` 可进一步降低延迟。
+- 不解析 Gateway API、Traefik IngressRoute 等非 Ingress 路由；无匹配且无 issue
+  时只表示扫描范围内没有声明该域名的 Ingress。
+
+### 4.6 `ops_change_plan`
 
 生成变更计划，不执行变更。
 
@@ -263,7 +313,7 @@ Pod 有效资源规则：普通容器求和、init 容器取最大值、再叠�
 - diff 会过滤 managedFields/last-applied annotation，并脱敏敏感 env 值
 - 计划保存在进程内存，默认 10 分钟过期
 
-### 4.6 `ops_change_apply`
+### 4.7 `ops_change_apply`
 
 执行已确认的计划。
 
@@ -350,14 +400,14 @@ skipped
 Skill 不应硬编码全部工具参数，而应：
 
 1. 读取 MCP 工具列表
-2. 先调用 `cluster_list`
+2. 先调用 `cluster_list`（`ops_domain_route` 等内部读取集群目录的工具除外）
 3. 将集群名称转换为 cluster ID
 4. 优先调用语义化 `ops_*` 工具
 5. 无专用工具时才组合通用 Kubernetes 工具
 6. 写操作严格走 `ops_change_plan -> ops_change_apply`
 
 当前 Skill 实现位于 `skills/rancher-ops/SKILL.md`，其中固定了只读巡检流程、
-错误语义、变更计划展示和显式确认规则。
+域名到服务定位、错误语义、变更计划展示和显式确认规则。
 
 ## 9. 重试与指标
 

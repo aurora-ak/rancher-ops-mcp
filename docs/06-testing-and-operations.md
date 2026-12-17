@@ -130,6 +130,16 @@ make race
 - `read_only=true` 时不注册 `ops_change_apply`；
 - MCP 端到端 `ops_change_plan -> ops_change_apply` 写后验证。
 
+新增的 `ops_domain_route` 测试覆盖：
+
+- 域名/URL 规范化、精确 host 和单级 wildcard host 匹配；
+- Ingress -> Service -> Deployment/StatefulSet/DaemonSet 的 selector 关联；
+- 多集群并发上限、部分集群 403/超时/不可用分类；
+- Namespace 白名单在请求前生效，未授权 Namespace 不被扫描或返回；
+- 后端 Service 缺失、Service 查询 403、单个工作负载 Kind 403 的降级；
+- 超过 500 条匹配时的稳定截断；
+- MCP 端到端调用、审计记录和 Token 不泄露。
+
 ## 6. CI 流水线
 
 推荐步骤：

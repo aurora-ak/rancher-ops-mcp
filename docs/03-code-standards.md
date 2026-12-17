@@ -80,6 +80,7 @@ rancher-ops-mcp/
   - `ops_namespace_search`
   - `ops_resource_summary`
   - `ops_workload_health`
+  - `ops_domain_route`
   - `ops_change_plan`
   - `ops_change_apply`
 
